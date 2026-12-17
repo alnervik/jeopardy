@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jeopardy-spelplan</title>
-<meta name="claude:search" content="En frågesportsplan i Jeopardy-stil med kategorier som kolumner och poängrutor som öppnar frågor. Lägg till lag, dela ut poäng för rätt och fel svar och följ ställningen. Redigera kategorier, frågor, svar och poängnivåer, och kopiera eller läs in hela frågeuppsättningen som text. Mörk petrolblå spelplan med korallfärgade poäng.">
+<meta name="claude:search" content="En frågesportsplan i Jeopardy-stil för årskurs 1, med en flik per klass. Gemensamma kategorier (Jul, Djur, Sport, Blandat) och en egen kategori per klass. Lägg till lag, dela ut poäng för rätt och fel svar och följ ställningen. Redigera kategorier, frågor, svar och poängnivåer, och kopiera eller läs in hela frågeuppsättningen som text. Mörk petrolblå spelplan med korallfärgade poäng.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Archivo+Black&display=swap" rel="stylesheet">
@@ -72,7 +72,12 @@ h2{font:800 22px/1.2 Archivo,sans-serif;margin:36px 0 12px}
 label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:600}
 .vals{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .vals input{width:90px}
-#ecats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px;margin-top:16px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;max-width:1400px;margin:0 auto;padding:0 clamp(12px,3vw,32px) 18px}
+.tabs button{background:var(--deep);border:1px solid var(--line);font-size:18px;font-weight:800;min-width:110px;min-height:48px}
+.tabs button[aria-selected=true]{background:var(--acc);color:#2a0d05;border-color:var(--acc)}
+.cat.mine{box-shadow:inset 0 0 0 2px var(--acc)}
+.ecat.mine{box-shadow:inset 0 0 0 2px var(--acc)}
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px;margin-top:16px}
 .ecat{background:var(--cell);border-radius:14px;padding:14px;display:grid;gap:10px;align-content:start}
 .ecat .cname{font-weight:800;font-size:18px}
 .eq{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px}
@@ -97,13 +102,14 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:600}
     <button id="newGame" class="ghost">Nytt spel</button>
   </nav>
 </header>
+<div class="tabs" id="tabs" role="tablist" aria-label="Klasser"></div>
 
 <main>
   <section id="play">
     <div id="board"></div>
-    <p class="note" id="sampleNote">Exempelfrågor – byt ut dem under ”Redigera frågor”.</p>
+    <p class="note" id="fillNote">Rutor med ”(fyll i)” behöver ni fylla i själva under ”Redigera frågor”.</p>
 
-    <h2>Lag och poäng</h2>
+    <h2>Lag och poäng – <span id="teamsFor"></span></h2>
     <div id="teams"></div>
     <form class="addteam" id="addTeam">
       <input id="teamName" placeholder="Nytt lagnamn" aria-label="Nytt lagnamn" autocomplete="off">
@@ -113,22 +119,32 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:600}
 
   <section id="edit" hidden>
     <div class="etop">
-      <label>Spelets namn<input id="eTitle" autocomplete="off"></label>
+      <label>Spelets namn (samma för alla klasser)<input id="eTitle" autocomplete="off"></label>
       <div>
         <label>Poängnivåer (en per rad på spelplanen)</label>
         <div class="vals" id="eVals"></div>
       </div>
     </div>
-    <div class="tools" style="margin-top:14px">
+
+    <h2>Gemensamma kategorier</h2>
+    <p class="note" style="margin:0 0 10px">Samma frågor i alla klasser – ändrar ni här ändras det för alla.</p>
+    <div class="tools">
       <button id="addCat">+ Kategori</button>
       <button id="addRow">+ Poängrad</button>
       <button id="delRow" class="ghost">− Ta bort sista raden</button>
-      <button id="loadSample" class="ghost">Återställ exempelfrågor</button>
+      <button id="loadSample" class="ghost">Återställ förslagsfrågor</button>
     </div>
-    <div id="ecats"></div>
+    <div class="egrid" id="ecats"></div>
+
+    <h2>Egen kategori för <span id="eClsHead"></span></h2>
+    <p class="note" style="margin:0 0 10px">Gäller bara den här klassen. Byt klass med flikarna högst upp.</p>
+    <div class="etop">
+      <label>Klassens namn (visas på fliken)<input id="eCls" autocomplete="off"></label>
+    </div>
+    <div class="egrid" id="eclass"></div>
 
     <h2>Spara eller läs in frågor</h2>
-    <p class="note" style="margin:0 0 10px">Kopiera texten och spara den någonstans för att återanvända frågorna, eller klistra in en tidigare sparad text och tryck ”Läs in”.</p>
+    <p class="note" style="margin:0 0 10px">Kopiera texten och spara den någonstans för att återanvända frågorna (alla klasser ingår), eller klistra in en tidigare sparad text och tryck ”Läs in”.</p>
     <textarea id="io" spellcheck="false" aria-label="Frågor som text"></textarea>
     <div class="tools" style="margin-top:8px">
       <button id="ioExport">Visa nuvarande frågor</button>
@@ -154,78 +170,82 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:600}
 
 <script>
 {
-const KEY = 'jeopardy-spelplan-v1';
+const KEY = 'jeopardy-klasser-v2';
 const uid = () => Math.random().toString(36).slice(2, 10);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
+const FILL = '(fyll i)';
 
-const SAMPLE = {
-  title: 'Fredagsquiz',
-  values: [100, 200, 300, 400, 500],
-  cats: [
-    {name: 'Geografi', qs: [
-      ['Vilken är Sveriges största sjö?', 'Vänern'],
-      ['Vad heter Norges huvudstad?', 'Oslo'],
-      ['I vilket land ligger staden Marrakech?', 'Marocko'],
-      ['Vilken flod rinner genom Kairo?', 'Nilen'],
-      ['Vilket är världens till ytan minsta land?', 'Vatikanstaten']]},
-    {name: 'Historia', qs: [
-      ['Vilket år landade Apollo 11 på månen?', '1969'],
-      ['Vem var USA:s första president?', 'George Washington'],
-      ['Vilket år föll Berlinmuren?', '1989'],
-      ['Vilken svensk kung stupade vid Lützen 1632?', 'Gustav II Adolf'],
-      ['Vilket rike hade Konstantinopel som huvudstad fram till 1453?', 'Bysantinska riket (Östrom)']]},
-    {name: 'Musik', qs: [
-      ['Med vilken låt vann ABBA Eurovision 1974?', 'Waterloo'],
-      ['Hur många strängar har en vanlig gitarr?', 'Sex'],
-      ['Vilket band gav ut albumet ”Abbey Road”?', 'The Beatles'],
-      ['Vem komponerade ”De fyra årstiderna”?', 'Antonio Vivaldi'],
-      ['Vad heter Sveriges nationalsång?', 'Du gamla, du fria']]},
-    {name: 'Mat & dryck', qs: [
-      ['Vad är huvudingrediensen i guacamole?', 'Avokado'],
-      ['Från vilket land kommer rätten paella?', 'Spanien'],
-      ['Vad heter det japanska risvinet?', 'Sake'],
-      ['Vilken ost hör till en klassisk pizza margherita?', 'Mozzarella'],
-      ['Vilken svensk rätt består av potatis, lök, ansjovis och grädde?', 'Janssons frestelse']]},
-    {name: 'Sport', qs: [
-      ['Hur många spelare har ett fotbollslag på planen samtidigt?', 'Elva'],
-      ['I vilken sport spelar man om Stanley Cup?', 'Ishockey'],
-      ['Vilket land vann herrarnas fotbolls-VM 2022?', 'Argentina'],
-      ['Hur långt är ett maratonlopp?', '42,195 km'],
-      ['I vilken stad hölls olympiska sommarspelen 1912?', 'Stockholm']]}
-  ]
-};
+/* Gemensamma kategorier – samma i alla klasser */
+const SHARED = [
+  {name: 'Jul', qs: [
+    ['Vilken färg har tomtens kläder?', 'Röd'],
+    ['Vilka djur drar tomtens släde?', 'Renar'],
+    ['Vilket datum är julafton?', 'Den 24 december'],
+    ['Vad firar vi den 13 december?', 'Lucia'],
+    ['Vad brukar man gömma i risgrynsgröten på jul?', 'En mandel']]},
+  {name: 'Djur', qs: [
+    ['Vilket djur säger ”mu”?', 'Kon'],
+    ['Hur många ben har en spindel?', 'Åtta'],
+    ['Vilket stort djur med horn kallas ”skogens konung”?', 'Älgen'],
+    ['Vilket djur sover hela vintern i ett ide?', 'Björnen (även igelkotten)'],
+    ['Vad kallas en grodbebis som simmar i vattnet?', 'Grodyngel']]},
+  {name: 'Sport', qs: [
+    ['I vilken sport spelar man med klubba och puck?', 'Ishockey'],
+    ['Vad har man på fötterna när man åker på isen?', 'Skridskor'],
+    ['Vad heter den som står i målet i fotboll?', 'Målvakt'],
+    ['I vilken sport ska man få bollen i en korg?', 'Basket'],
+    ['Hur många ringar finns det i OS-märket?', 'Fem']]},
+  {name: 'Blandat', qs: [
+    ['Vilka färger har Sveriges flagga?', 'Blått och gult'],
+    ['Vad var det till lunch i måndags?', FILL],
+    ['Vad heter Sveriges kung?', 'Carl Gustaf (Carl XVI Gustaf)'],
+    ['Vilka bär finns i drottningsylt?', 'Blåbär och hallon'],
+    ['Vem vann Melodifestivalen i år?\nFelicia, Medina eller Greczula?', 'Felicia (med låten ”My System”)']]}
+];
+/* Klassens egen kategori – en per klass, fylls i av varje klass */
+const CLASS_CAT = {name: 'Klassen', qs: [
+  ['Vad heter vår lärare?', FILL],
+  ['Hur många elever går i vår klass?', FILL],
+  ['Vad heter vår skola?', FILL],
+  ['Vilken dag har vi idrott?', FILL],
+  ['Vilken sång sjöng vi på luciafirandet?', FILL]]};
+const CLASS_NAMES = ['Klass 1A', 'Klass 1B', 'Klass 1C', 'Klass 1D'];
+const VALUES = [100, 200, 300, 400, 500];
 
-function boardFrom(src) {
-  return {
-    title: String(src.title || 'Jeopardy'),
-    values: src.values.map(v => Number(v) || 0),
-    cats: src.cats.map(c => ({
-      id: uid(),
-      name: String(c.name ?? ''),
-      qs: (c.qs || []).map(x => Array.isArray(x)
-        ? {id: uid(), q: String(x[0] ?? ''), a: String(x[1] ?? '')}
-        : {id: uid(), q: String(x?.q ?? ''), a: String(x?.a ?? '')})
-    })),
-    sample: !!src.sample
-  };
-}
+const blank = () => ({id: uid(), q: '', a: ''});
+const mkCat = c => ({
+  id: uid(),
+  name: String(c?.name ?? ''),
+  qs: (c?.qs || []).map(x => Array.isArray(x)
+    ? {id: uid(), q: String(x[0] ?? ''), a: String(x[1] ?? '')}
+    : {id: uid(), q: String(x?.q ?? ''), a: String(x?.a ?? '')})
+});
+const mkClass = (name, cat) => ({
+  id: uid(), name, cat: mkCat(cat || CLASS_CAT),
+  teams: [{id: uid(), name: 'Lag 1', adj: 0}, {id: uid(), name: 'Lag 2', adj: 0}],
+  used: {}, awards: {}
+});
 
 function fresh() {
-  return Object.assign(boardFrom({...SAMPLE, sample: true}), {
-    teams: [{id: uid(), name: 'Lag 1', adj: 0}, {id: uid(), name: 'Lag 2', adj: 0}],
-    used: {}, awards: {}, view: 'play'
-  });
+  return {title: 'Julquiz', values: [...VALUES], cats: SHARED.map(mkCat),
+    classes: CLASS_NAMES.map(n => mkClass(n)), active: 0, view: 'play'};
 }
 
 const valid = s => s && Array.isArray(s.cats) && Array.isArray(s.values);
 
 function normalize(s) {
-  s.teams ||= []; s.used ||= {}; s.awards ||= {}; s.view ||= 'play';
+  s.view ||= 'play';
+  if (!Array.isArray(s.classes) || !s.classes.length) s.classes = CLASS_NAMES.map(n => mkClass(n));
+  for (const k of s.classes) {
+    k.id ||= uid(); k.name ??= ''; k.cat ||= mkCat(CLASS_CAT);
+    k.teams ||= []; k.used ||= {}; k.awards ||= {};
+  }
+  s.active = Math.min(Math.max(+s.active || 0, 0), s.classes.length - 1);
   const n = s.values.length;
-  for (const c of s.cats) {
-    c.id ||= uid();
-    while (c.qs.length < n) c.qs.push({id: uid(), q: '', a: ''});
+  for (const c of [...s.cats, ...s.classes.map(k => k.cat)]) {
+    c.id ||= uid(); c.qs ||= [];
+    while (c.qs.length < n) c.qs.push(blank());
     c.qs.length = n;
     for (const q of c.qs) q.id ||= uid();
   }
@@ -236,10 +256,16 @@ let S;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return valid(s) ? s : null; } catch (e) { return null; } };
 
+const cur = () => S.classes[S.active];
+const clsName = (k, i) => k.name.trim() || `Klass ${i + 1}`;
+const allCats = () => [...S.cats, cur().cat];          // det som syns på spelplanen för vald klass
+const everyCat = () => [...S.cats, ...S.classes.map(k => k.cat)];
+
 function score(t) {
+  const k = cur();
   let n = t.adj || 0;
-  S.cats.forEach(c => c.qs.forEach((q, r) => {
-    const a = S.awards[q.id]?.[t.id];
+  allCats().forEach(c => c.qs.forEach((q, r) => {
+    const a = k.awards[q.id]?.[t.id];
     if (a) n += a * (S.values[r] || 0);
   }));
   return n;
@@ -268,31 +294,38 @@ function render() {
   $('vPlay').setAttribute('aria-pressed', play);
   $('vEdit').setAttribute('aria-pressed', !play);
   $('newGame').hidden = !play;
+  renderTabs();
   if (play) { renderBoard(); renderTeams(); } else renderEdit();
 }
 
+function renderTabs() {
+  $('tabs').innerHTML = S.classes.map((k, i) =>
+    `<button role="tab" data-k="${i}" aria-selected="${i === S.active}">${esc(clsName(k, i))}</button>`).join('');
+}
+
 function renderBoard() {
-  const b = $('board');
-  b.style.gridTemplateColumns = `repeat(${S.cats.length || 1},minmax(0,1fr))`;
-  let h = S.cats.map(c => `<div class="cat">${esc(c.name) || '&nbsp;'}</div>`).join('');
+  const b = $('board'), cats = allCats(), k = cur();
+  b.style.gridTemplateColumns = `repeat(${cats.length},minmax(0,1fr))`;
+  let h = cats.map((c, ci) => `<div class="cat${ci === S.cats.length ? ' mine' : ''}">${esc(c.name) || '&nbsp;'}</div>`).join('');
   S.values.forEach((v, r) => {
-    h += S.cats.map((c, ci) => {
+    h += cats.map((c, ci) => {
       const q = c.qs[r];
-      const used = S.used[q.id];
+      const used = k.used[q.id];
       const empty = !q.q.trim();
       return `<button class="cell${used ? ' used' : ''}${empty ? ' empty' : ''}" data-c="${ci}" data-r="${r}" aria-label="${esc(c.name)} för ${v}${used ? ', spelad' : ''}">${empty ? 'tom' : fmt(v)}</button>`;
     }).join('');
   });
-  if (!S.cats.length) h = '<p class="note">Inga kategorier än – lägg till under ”Redigera frågor”.</p>';
   b.innerHTML = h;
-  $('sampleNote').hidden = !S.sample;
+  $('fillNote').hidden = !cats.some(c => c.qs.some(q => (q.q + q.a).toLowerCase().includes('fyll i')));
 }
 
 function renderTeams() {
-  const scores = S.teams.map(score);
+  const teams = cur().teams;
+  $('teamsFor').textContent = clsName(cur(), S.active);
+  const scores = teams.map(score);
   const top = Math.max(...scores);
-  $('teams').innerHTML = S.teams.map((t, i) => `
-    <div class="team${S.teams.length > 1 && scores[i] === top && top > 0 ? ' lead' : ''}">
+  $('teams').innerHTML = teams.map((t, i) => `
+    <div class="team${teams.length > 1 && scores[i] === top && top > 0 ? ' lead' : ''}">
       <div class="teamtop">
         <input class="name" data-t="${i}" value="${esc(t.name)}" aria-label="Lagnamn" autocomplete="off">
         <button class="x" data-del="${i}" aria-label="Ta bort ${esc(t.name)}">✕</button>
@@ -305,26 +338,39 @@ function renderTeams() {
     </div>`).join('') || '<p class="note">Inga lag än. Lägg till ett nedan.</p>';
 }
 
-function renderEdit() {
-  $('eTitle').value = S.title;
-  $('eVals').innerHTML = S.values.map((v, r) =>
-    `<input type="number" inputmode="numeric" data-f="val" data-r="${r}" value="${v}" aria-label="Poäng rad ${r + 1}">`).join('');
-  $('ecats').innerHTML = S.cats.map((c, ci) => `
-    <div class="ecat">
-      <label>Kategori ${ci + 1}<input class="cname" data-f="cat" data-c="${ci}" value="${esc(c.name)}" autocomplete="off"></label>
-      <div class="tools">
+const catEditor = (c, ci, shared) => `
+    <div class="ecat${shared ? '' : ' mine'}">
+      <label>${shared ? `Kategori ${ci + 1}` : 'Kategorinamn'}<input class="cname" data-f="cat" data-c="${ci}" value="${esc(c.name)}" autocomplete="off"></label>
+      ${shared ? `<div class="tools">
         <button class="ghost" data-mv="${ci}" data-d="-1" ${ci === 0 ? 'disabled' : ''} aria-label="Flytta vänster">←</button>
         <button class="ghost" data-mv="${ci}" data-d="1" ${ci === S.cats.length - 1 ? 'disabled' : ''} aria-label="Flytta höger">→</button>
         <button class="ghost" data-delcat="${ci}">Ta bort kategori</button>
-      </div>
+      </div>` : ''}
       ${c.qs.map((q, r) => `
         <div class="eq">
           <b>${fmt(S.values[r])}</b>
           <textarea data-f="q" data-c="${ci}" data-r="${r}" placeholder="Fråga" aria-label="Fråga ${fmt(S.values[r])}">${esc(q.q)}</textarea>
           <input data-f="a" data-c="${ci}" data-r="${r}" value="${esc(q.a)}" placeholder="Svar" aria-label="Svar ${fmt(S.values[r])}" autocomplete="off">
         </div>`).join('')}
-    </div>`).join('');
+    </div>`;
+
+function renderEdit() {
+  $('eTitle').value = S.title;
+  $('eVals').innerHTML = S.values.map((v, r) =>
+    `<input type="number" inputmode="numeric" data-f="val" data-r="${r}" value="${v}" aria-label="Poäng rad ${r + 1}">`).join('');
+  $('ecats').innerHTML = S.cats.map((c, ci) => catEditor(c, ci, true)).join('');
+  $('eClsHead').textContent = clsName(cur(), S.active);
+  $('eCls').value = cur().name;
+  $('eclass').innerHTML = catEditor(cur().cat, S.cats.length, false);
 }
+
+/* ---------- tabs ---------- */
+$('tabs').addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  S.active = +t.dataset.k;
+  save(); render();
+});
 
 /* ---------- question modal ---------- */
 let open = null; // {c, r, shown}
@@ -335,24 +381,24 @@ function openQ(c, r) {
   $('reveal')?.focus();
 }
 function drawModal() {
-  const {c, r, shown} = open;
-  const cat = S.cats[c], q = cat.qs[r], v = S.values[r];
-  const aw = S.awards[q.id] || {};
+  const {c, r, shown} = open, k = cur();
+  const cat = allCats()[c], q = cat.qs[r], v = S.values[r];
+  const aw = k.awards[q.id] || {};
   $('modal').innerHTML = `
     <div class="mbox">
-      <div class="mtop"><span>${esc(cat.name)}<b>${fmt(v)}</b></span>
+      <div class="mtop"><span>${esc(clsName(k, S.active))} · ${esc(cat.name)}<b>${fmt(v)}</b></span>
         <button class="ghost" id="mCancel">Stäng</button></div>
       <p class="q" id="mq">${esc(q.q) || '<span style="color:var(--mut)">(ingen fråga ifylld)</span>'}</p>
       ${shown
         ? `<div class="ans"><small>Svar</small>${esc(q.a) || '–'}</div>`
         : `<button class="pri" id="reveal" style="justify-self:center;min-width:200px">Visa svar</button>`}
-      ${S.teams.length ? `<div class="mteams">${S.teams.map(t => `
+      ${k.teams.length ? `<div class="mteams">${k.teams.map(t => `
         <div class="mt"><span>${esc(t.name)}</span>
           <button class="r${aw[t.id] === 1 ? ' on' : ''}" data-aw="${t.id}" data-d="1" aria-pressed="${aw[t.id] === 1}">Rätt +${fmt(v)}</button>
           <button class="w${aw[t.id] === -1 ? ' on' : ''}" data-aw="${t.id}" data-d="-1" aria-pressed="${aw[t.id] === -1}">Fel −${fmt(v)}</button>
         </div>`).join('')}</div>` : '<p class="hint">Lägg till lag för att dela ut poäng.</p>'}
       <div class="mfoot">
-        ${S.used[q.id] ? '<button class="ghost" id="mUnplay">Markera som ospelad</button>' : '<span></span>'}
+        ${k.used[q.id] ? '<button class="ghost" id="mUnplay">Markera som ospelad</button>' : '<span></span>'}
         <button class="pri" id="mDone">Klar</button>
       </div>
       <p class="hint">Mellanslag visar svaret · Esc stänger</p>
@@ -360,8 +406,8 @@ function drawModal() {
 }
 function closeQ(markUsed) {
   if (!open) return;
-  const q = S.cats[open.c].qs[open.r];
-  if (markUsed || open.shown || S.awards[q.id]) S.used[q.id] = true;
+  const k = cur(), q = allCats()[open.c].qs[open.r];
+  if (markUsed || open.shown || k.awards[q.id]) k.used[q.id] = true;
   open = null;
   $('modal').hidden = true;
   save(); render();
@@ -370,17 +416,17 @@ $('modal').addEventListener('click', e => {
   const t = e.target.closest('button');
   if (e.target === $('modal')) return closeQ(false);
   if (!t || !open) return;
-  const q = S.cats[open.c].qs[open.r];
+  const k = cur(), q = allCats()[open.c].qs[open.r];
   if (t.id === 'reveal') { open.shown = true; drawModal(); $('mDone').focus(); }
   else if (t.id === 'mCancel') closeQ(false);
   else if (t.id === 'mDone') closeQ(true);
   else if (t.id === 'mUnplay') {
-    delete S.used[q.id]; delete S.awards[q.id];
+    delete k.used[q.id]; delete k.awards[q.id];
     open = null; $('modal').hidden = true; save(); render();
   } else if (t.dataset.aw) {
-    const d = +t.dataset.d, m = S.awards[q.id] ||= {};
+    const d = +t.dataset.d, m = k.awards[q.id] ||= {};
     if (m[t.dataset.aw] === d) delete m[t.dataset.aw]; else m[t.dataset.aw] = d;
-    if (!Object.keys(m).length) delete S.awards[q.id];
+    if (!Object.keys(m).length) delete k.awards[q.id];
     save(); drawModal();
   }
 });
@@ -402,25 +448,27 @@ $('board').addEventListener('click', e => {
 $('teams').addEventListener('click', e => {
   const t = e.target.closest('button');
   if (!t) return;
+  const k = cur();
   if (t.dataset.adj) {
-    S.teams[+t.dataset.adj].adj += +t.dataset.d * step();
+    k.teams[+t.dataset.adj].adj += +t.dataset.d * step();
     save(); renderTeams();
   } else if (t.dataset.del) {
-    const team = S.teams[+t.dataset.del];
+    const team = k.teams[+t.dataset.del];
     ask(`Ta bort laget ”${team.name}”? Lagets poäng försvinner.`, 'Ta bort', () => {
-      S.teams = S.teams.filter(x => x !== team);
-      for (const k in S.awards) delete S.awards[k][team.id];
+      k.teams = k.teams.filter(x => x !== team);
+      for (const id in k.awards) delete k.awards[id][team.id];
       save(); renderTeams();
     });
   }
 });
 $('teams').addEventListener('input', e => {
-  if (e.target.dataset.t) { S.teams[+e.target.dataset.t].name = e.target.value; save(); }
+  if (e.target.dataset.t) { cur().teams[+e.target.dataset.t].name = e.target.value; save(); }
 });
 $('addTeam').addEventListener('submit', e => {
   e.preventDefault();
-  const name = $('teamName').value.trim() || `Lag ${S.teams.length + 1}`;
-  S.teams.push({id: uid(), name, adj: 0});
+  const teams = cur().teams;
+  const name = $('teamName').value.trim() || `Lag ${teams.length + 1}`;
+  teams.push({id: uid(), name, adj: 0});
   $('teamName').value = '';
   save(); renderTeams();
 });
@@ -428,21 +476,24 @@ $('addTeam').addEventListener('submit', e => {
 /* ---------- header ---------- */
 $('vPlay').onclick = () => { S.view = 'play'; save(); render(); };
 $('vEdit').onclick = () => { S.view = 'edit'; save(); render(); };
-$('newGame').onclick = () => ask('Starta ett nytt spel? Alla poäng nollställs och alla rutor blir ospelade. Lag och frågor behålls.', 'Nytt spel', () => {
-  S.used = {}; S.awards = {}; S.teams.forEach(t => t.adj = 0);
-  save(); render();
-});
+$('newGame').onclick = () => {
+  const k = cur();
+  ask(`Starta ett nytt spel för ${clsName(k, S.active)}? Klassens poäng nollställs och alla rutor blir ospelade. Lag och frågor behålls. Andra klasser påverkas inte.`, 'Nytt spel', () => {
+    k.used = {}; k.awards = {}; k.teams.forEach(t => t.adj = 0);
+    save(); render();
+  });
+};
 
 /* ---------- edit view events ---------- */
 $('edit').addEventListener('input', e => {
   const el = e.target, f = el.dataset.f, c = +el.dataset.c, r = +el.dataset.r;
   if (el.id === 'eTitle') { S.title = el.value; $('title').textContent = el.value || 'Jeopardy'; }
+  else if (el.id === 'eCls') { cur().name = el.value; renderTabs(); $('eClsHead').textContent = clsName(cur(), S.active); }
   else if (f === 'val') S.values[r] = Number(el.value) || 0;
-  else if (f === 'cat') S.cats[c].name = el.value;
-  else if (f === 'q') S.cats[c].qs[r].q = el.value;
-  else if (f === 'a') S.cats[c].qs[r].a = el.value;
+  else if (f === 'cat') allCats()[c].name = el.value;
+  else if (f === 'q') allCats()[c].qs[r].q = el.value;
+  else if (f === 'a') allCats()[c].qs[r].a = el.value;
   else return;
-  S.sample = false;
   save();
 });
 $('edit').addEventListener('change', e => { if (e.target.dataset.f === 'val') renderEdit(); });
@@ -455,40 +506,43 @@ $('edit').addEventListener('click', e => {
     save(); renderEdit();
   } else if (t.dataset.delcat) {
     const c = S.cats[+t.dataset.delcat];
-    ask(`Ta bort kategorin ”${c.name || 'utan namn'}” och alla dess frågor?`, 'Ta bort', () => {
-      S.cats = S.cats.filter(x => x !== c); S.sample = false; save(); renderEdit();
+    ask(`Ta bort kategorin ”${c.name || 'utan namn'}” och alla dess frågor? Den försvinner i alla klasser.`, 'Ta bort', () => {
+      S.cats = S.cats.filter(x => x !== c); save(); renderEdit();
     });
   }
 });
 $('addCat').onclick = () => {
-  S.cats.push({id: uid(), name: `Kategori ${S.cats.length + 1}`, qs: S.values.map(() => ({id: uid(), q: '', a: ''}))});
-  S.sample = false; save(); renderEdit();
-  const ins = document.querySelectorAll('.cname'); ins[ins.length - 1]?.focus();
+  S.cats.push({id: uid(), name: `Kategori ${S.cats.length + 1}`, qs: S.values.map(blank)});
+  save(); renderEdit();
+  const ins = $('ecats').querySelectorAll('.cname'); ins[ins.length - 1]?.focus();
 };
 $('addRow').onclick = () => {
   S.values.push((S.values[S.values.length - 1] || 0) + step());
-  S.cats.forEach(c => c.qs.push({id: uid(), q: '', a: ''}));
-  S.sample = false; save(); renderEdit();
+  everyCat().forEach(c => c.qs.push(blank()));
+  save(); renderEdit();
 };
 $('delRow').onclick = () => {
   if (!S.values.length) return;
-  ask(`Ta bort raden för ${fmt(S.values[S.values.length - 1])} poäng i alla kategorier?`, 'Ta bort', () => {
-    S.values.pop(); S.cats.forEach(c => c.qs.pop()); S.sample = false; save(); renderEdit();
+  ask(`Ta bort raden för ${fmt(S.values[S.values.length - 1])} poäng i alla kategorier och alla klasser?`, 'Ta bort', () => {
+    S.values.pop(); everyCat().forEach(c => c.qs.pop()); save(); renderEdit();
   });
 };
-$('loadSample').onclick = () => ask('Ersätta alla frågor med exempelfrågorna? Lag och poäng för kvarvarande frågor påverkas.', 'Ersätt', () => {
-  Object.assign(S, boardFrom({...SAMPLE, sample: true}));
-  S.used = {}; S.awards = {};
+$('loadSample').onclick = () => ask('Ersätta alla frågor – även klassernas egna – med förslagsfrågorna? Spelade rutor nollställs i alla klasser. Lag och klassnamn behålls.', 'Ersätt', () => {
+  S.values = [...VALUES];
+  S.cats = SHARED.map(mkCat);
+  S.classes.forEach(k => { k.cat = mkCat(CLASS_CAT); k.used = {}; k.awards = {}; });
   save(); renderEdit();
 });
 
 /* ---------- import / export ---------- */
 const msg = (t, err) => { $('ioMsg').textContent = t; $('ioMsg').className = 'msg' + (err ? ' err' : ''); };
+const catOut = c => ({name: c.name, qs: c.qs.map(q => ({q: q.q, a: q.a}))});
 const exportText = () => JSON.stringify({
   title: S.title, values: S.values,
-  cats: S.cats.map(c => ({name: c.name, qs: c.qs.map(q => ({q: q.q, a: q.a}))}))
+  cats: S.cats.map(catOut),
+  classes: S.classes.map(k => ({name: k.name, cat: catOut(k.cat)}))
 }, null, 2);
-$('ioExport').onclick = () => { $('io').value = exportText(); msg('Här är dina nuvarande frågor.'); };
+$('ioExport').onclick = () => { $('io').value = exportText(); msg('Här är era nuvarande frågor.'); };
 $('ioCopy').onclick = async () => {
   if (!$('io').value.trim()) $('io').value = exportText();
   try { await navigator.clipboard.writeText($('io').value); msg('Kopierat!'); }
@@ -498,13 +552,21 @@ function importText(txt) {
   try {
     const d = JSON.parse(txt);
     if (!valid(d) || !d.values.length) throw 0;
-    ask('Läsa in de här frågorna? De nuvarande frågorna ersätts och spelade rutor nollställs.', 'Läs in', () => {
-      Object.assign(S, boardFrom(d));
-      S.used = {}; S.awards = {};
-      normalize(S); save(); renderEdit();
-      msg(`Inläst: ${S.cats.length} kategorier, ${S.values.length} rader.`);
+    ask('Läsa in de här frågorna? De nuvarande frågorna ersätts och spelade rutor nollställs i alla klasser.', 'Läs in', () => {
+      S.title = String(d.title || 'Jeopardy');
+      S.values = d.values.map(v => Number(v) || 0);
+      S.cats = d.cats.map(mkCat);
+      (Array.isArray(d.classes) ? d.classes : []).forEach((x, i) => {
+        const k = S.classes[i];
+        if (!k) return;
+        if (x?.name != null) k.name = String(x.name);
+        if (x?.cat) k.cat = mkCat(x.cat);
+      });
+      S.classes.forEach(k => { k.used = {}; k.awards = {}; });
+      normalize(S); save(); render();
+      msg(`Inläst: ${S.cats.length} gemensamma kategorier, ${S.values.length} rader.`);
     });
-  } catch (e) { msg('Texten gick inte att läsa. Den ska se ut som den du får från ”Visa nuvarande frågor”.', true); }
+  } catch (e) { msg('Texten gick inte att läsa. Den ska se ut som den ni får från ”Visa nuvarande frågor”.', true); }
 }
 $('ioImport').onclick = () => importText($('io').value);
 $('ioFile').onchange = e => {
