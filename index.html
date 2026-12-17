@@ -215,7 +215,8 @@ const OLD_DEFAULTS = {
   Djur: ['Vilket djur säger ”mu”?', 'Hur många ben har en spindel?', 'Vilket stort djur med horn kallas ”skogens konung”?', 'Vilket djur sover hela vintern i ett ide?', 'Vad kallas en grodbebis som simmar i vattnet?'],
   Sport: ['I vilken sport spelar man med klubba och puck?', 'Vad har man på fötterna när man åker på isen?', 'Vad heter den som står i målet i fotboll?', 'I vilken sport ska man få bollen i en korg?', 'Hur många ringar finns det i OS-märket?']
 };
-const CLASS_NAMES = ['Klass 1A', 'Klass 1B', 'Klass 1C', 'Klass 1D'];
+const CLASS_NAMES = ['Gul', 'Blå', 'Röd', 'Grön'];
+const OLD_CLASS_NAMES = ['Klass 1A', 'Klass 1B', 'Klass 1C', 'Klass 1D'];
 const VALUES = [100, 200, 300, 400, 500];
 
 const blank = () => ({id: uid(), q: '', a: ''});
@@ -242,6 +243,9 @@ const valid = s => s && Array.isArray(s.cats) && Array.isArray(s.values);
 function normalize(s) {
   s.view ||= 'play';
   if (!Array.isArray(s.classes) || !s.classes.length) s.classes = CLASS_NAMES.map(n => mkClass(n));
+  s.classes.forEach((k, i) => {   // tidigare standardnamn byts till de nya
+    if (k?.name === OLD_CLASS_NAMES[i] && CLASS_NAMES[i]) k.name = CLASS_NAMES[i];
+  });
   for (const k of s.classes) {
     k.id ||= uid(); k.name ??= ''; k.cat ||= mkCat(CLASS_CAT);
     k.teams ||= []; k.used ||= {}; k.awards ||= {};
