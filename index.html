@@ -303,7 +303,7 @@ function score(t) {
   let n = t.adj || 0;
   allCats().forEach(c => c.qs.forEach((q, r) => {
     const a = k.awards[q.id]?.[t.id];
-    if (a) n += a * (S.values[r] || 0);
+    if (a > 0) n += a * (S.values[r] || 0);
   }));
   return n;
 }
@@ -370,7 +370,6 @@ function renderTeams() {
       </div>
       <div class="pts${scores[i] < 0 ? ' neg' : ''}">${fmt(scores[i])}</div>
       <div class="row">
-        <button data-adj="${i}" data-d="-1">− ${step()}</button>
         <button data-adj="${i}" data-d="1">+ ${step()}</button>
       </div>
     </div>`).join('') || '<p class="note">Inga lag än. Lägg till ett nedan.</p>';
@@ -433,7 +432,6 @@ function drawModal() {
       ${k.teams.length ? `<div class="mteams">${k.teams.map(t => `
         <div class="mt"><span>${esc(t.name)}</span>
           <button class="r${aw[t.id] === 1 ? ' on' : ''}" data-aw="${t.id}" data-d="1" aria-pressed="${aw[t.id] === 1}">Rätt +${fmt(v)}</button>
-          <button class="w${aw[t.id] === -1 ? ' on' : ''}" data-aw="${t.id}" data-d="-1" aria-pressed="${aw[t.id] === -1}">Fel −${fmt(v)}</button>
         </div>`).join('')}</div>` : '<p class="hint">Lägg till lag för att dela ut poäng.</p>'}
       <div class="mfoot">
         ${k.used[q.id] ? '<button class="ghost" id="mUnplay">Markera som ospelad</button>' : '<span></span>'}
