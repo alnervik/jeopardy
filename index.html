@@ -185,17 +185,17 @@ const SHARED = [
     ['Vad firar vi den 13 december?', 'Lucia'],
     ['Vad brukar man gömma i risgrynsgröten på jul?', 'En mandel']]},
   {name: 'Djur', qs: [
-    ['Vilket djur säger ”mu”?', 'Kon'],
     ['Hur många ben har en spindel?', 'Åtta'],
-    ['Vilket stort djur med horn kallas ”skogens konung”?', 'Älgen'],
     ['Vilket djur sover hela vintern i ett ide?', 'Björnen (även igelkotten)'],
-    ['Vad kallas en grodbebis som simmar i vattnet?', 'Grodyngel']]},
+    ['Vad kallas en grodbebis som simmar i vattnet?', 'Grodyngel'],
+    ['Vilket är världens största djur?', 'Blåvalen'],
+    ['Hur många ben har en insekt, till exempel en myra?', 'Sex']]},
   {name: 'Sport', qs: [
     ['I vilken sport spelar man med klubba och puck?', 'Ishockey'],
-    ['Vad har man på fötterna när man åker på isen?', 'Skridskor'],
-    ['Vad heter den som står i målet i fotboll?', 'Målvakt'],
     ['I vilken sport ska man få bollen i en korg?', 'Basket'],
-    ['Hur många ringar finns det i OS-märket?', 'Fem']]},
+    ['I vilken sport slår man en fjäderboll med ett racket?', 'Badminton'],
+    ['Hur många ringar finns det i OS-märket?', 'Fem'],
+    ['Hur många spelare har ett fotbollslag på planen samtidigt?', 'Elva']]},
   {name: 'Blandat', qs: [
     ['Vilka färger har Sveriges flagga?', 'Blått och gult'],
     ['Vad var det till lunch i måndags?', FILL],
@@ -210,6 +210,11 @@ const CLASS_CAT = {name: 'Klassen', qs: [
   ['Vad heter vår skola?', FILL],
   ['Vilken dag har vi idrott?', FILL],
   ['Vilken sång sjöng vi på luciafirandet?', FILL]]};
+/* Tidigare förslagsfrågor: byts automatiskt ut om de inte har ändrats */
+const OLD_DEFAULTS = {
+  Djur: ['Vilket djur säger ”mu”?', 'Hur många ben har en spindel?', 'Vilket stort djur med horn kallas ”skogens konung”?', 'Vilket djur sover hela vintern i ett ide?', 'Vad kallas en grodbebis som simmar i vattnet?'],
+  Sport: ['I vilken sport spelar man med klubba och puck?', 'Vad har man på fötterna när man åker på isen?', 'Vad heter den som står i målet i fotboll?', 'I vilken sport ska man få bollen i en korg?', 'Hur många ringar finns det i OS-märket?']
+};
 const CLASS_NAMES = ['Klass 1A', 'Klass 1B', 'Klass 1C', 'Klass 1D'];
 const VALUES = [100, 200, 300, 400, 500];
 
@@ -241,6 +246,12 @@ function normalize(s) {
     k.id ||= uid(); k.name ??= ''; k.cat ||= mkCat(CLASS_CAT);
     k.teams ||= []; k.used ||= {}; k.awards ||= {};
   }
+  s.cats = s.cats.map(c => {
+    const old = OLD_DEFAULTS[c?.name];
+    if (!old || c.qs?.map(q => q.q).join('|') !== old.join('|')) return c;
+    for (const k of s.classes) { k.used = {}; k.awards = {}; }
+    return mkCat(SHARED.find(x => x.name === c.name));
+  });
   s.active = Math.min(Math.max(+s.active || 0, 0), s.classes.length - 1);
   const n = s.values.length;
   for (const c of [...s.cats, ...s.classes.map(k => k.cat)]) {
