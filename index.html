@@ -89,6 +89,11 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:600}
 .msg.err{color:var(--bad)}
 #ask .mbox{width:min(460px,100%)}
 #ask p{margin:0;font-size:18px}
+.cloudbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:18px}
+.cloudbar p{margin:0;flex:1 1 260px;font-size:14px;font-weight:600;color:var(--mut)}
+.cloudbar p.ok{color:var(--ok)}
+.cloudbar p.err{color:var(--bad)}
+.cloudbar button{min-height:40px;padding:0 12px;font-size:14px}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.cell{transition:none}.cell:hover{transform:none}}
 </style>
@@ -118,6 +123,12 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:600}
   </section>
 
   <section id="edit" hidden>
+    <div class="cloudbar" id="cloudBar" hidden>
+      <p id="cloudMsg" role="status"></p>
+      <button id="cloudPull" class="ghost" hidden>Använd frågorna från molnet</button>
+      <button id="cloudIn" class="pri" hidden>Logga in med Google</button>
+      <button id="cloudOut" class="ghost" hidden>Logga ut</button>
+    </div>
     <div class="etop">
       <label>Spelets namn (samma för alla klasser)<input id="eTitle" autocomplete="off"></label>
       <div>
@@ -171,6 +182,16 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:600}
 <script>
 {
 const KEY = 'jeopardy-klasser-v2';
+
+/* ---------- Firebase: klistra in projektets inställningar här ----------
+   Lämnas tomt sparas allt bara i webbläsaren, som tidigare. */
+const FIREBASE = {
+  apiKey: '',
+  authDomain: '',
+  projectId: '',
+  appId: ''
+};
+const FB_VER = '13.5.1';
 const uid = () => Math.random().toString(36).slice(2, 10);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
@@ -215,7 +236,8 @@ const OLD_DEFAULTS = {
   Djur: ['Vilket djur säger ”mu”?', 'Hur många ben har en spindel?', 'Vilket stort djur med horn kallas ”skogens konung”?', 'Vilket djur sover hela vintern i ett ide?', 'Vad kallas en grodbebis som simmar i vattnet?'],
   Sport: ['I vilken sport spelar man med klubba och puck?', 'Vad har man på fötterna när man åker på isen?', 'Vad heter den som står i målet i fotboll?', 'I vilken sport ska man få bollen i en korg?', 'Hur många ringar finns det i OS-märket?']
 };
-const CLASS_NAMES = ['Klass 1A', 'Klass 1B', 'Klass 1C', 'Klass 1D'];
+const CLASS_NAMES = ['Gul', 'Blå', 'Röd', 'Grön'];
+const OLD_CLASS_NAMES = ['Klass 1A', 'Klass 1B', 'Klass 1C', 'Klass 1D'];
 const VALUES = [100, 200, 300, 400, 500];
 
 const blank = () => ({id: uid(), q: '', a: ''});
@@ -242,6 +264,9 @@ const valid = s => s && Array.isArray(s.cats) && Array.isArray(s.values);
 function normalize(s) {
   s.view ||= 'play';
   if (!Array.isArray(s.classes) || !s.classes.length) s.classes = CLASS_NAMES.map(n => mkClass(n));
+  s.classes.forEach((k, i) => {   // tidigare standardnamn byts till de nya
+    if (k?.name === OLD_CLASS_NAMES[i] && CLASS_NAMES[i]) k.name = CLASS_NAMES[i];
+  });
   for (const k of s.classes) {
     k.id ||= uid(); k.name ??= ''; k.cat ||= mkCat(CLASS_CAT);
     k.teams ||= []; k.used ||= {}; k.awards ||= {};
@@ -264,7 +289,8 @@ function normalize(s) {
 }
 
 let S;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const save = () => { saveLocal(); cloudChanged(); };
 const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return valid(s) ? s : null; } catch (e) { return null; } };
 
 const cur = () => S.classes[S.active];
@@ -305,6 +331,7 @@ function render() {
   $('vPlay').setAttribute('aria-pressed', play);
   $('vEdit').setAttribute('aria-pressed', !play);
   $('newGame').hidden = !play;
+  cloudStatus();
   renderTabs();
   if (play) { renderBoard(); renderTeams(); } else renderEdit();
 }
@@ -587,10 +614,136 @@ $('ioFile').onchange = e => {
   e.target.value = '';
 };
 
+/* ---------- moln (Firebase) ----------
+   Frågorna (namn, poängnivåer, kategorier, klassnamn och klassernas egna kategorier)
+   sparas i ett dokument i Firestore. Lag, poäng och spelade rutor stannar på datorn. */
+const sharedOf = s => JSON.stringify({
+  title: s.title, values: s.values, cats: s.cats,
+  classes: s.classes.map(k => ({id: k.id, name: k.name, cat: k.cat}))
+});
+const C = {on: false, fs: null, au: null, ref: null, user: null, remote: undefined, timer: 0, busy: false, err: ''};
+const dirty = () => S.synced !== undefined ? sharedOf(S) !== S.synced : C.remote === null;
+
+function cloudStatus() {
+  if (!C.on) return;
+  $('cloudBar').hidden = false;
+  const p = $('cloudMsg');
+  let t, cls = '';
+  if (C.err) { t = C.err; cls = 'err'; }
+  else if (C.remote === undefined) t = 'Hämtar frågorna från molnet …';
+  else if (C.busy || C.timer) t = 'Sparar i molnet …';
+  else if (!dirty()) { t = C.remote === null ? 'Molnet är tomt.' : 'Frågorna är sparade i molnet.'; cls = 'ok'; }
+  else if (C.user) t = 'Sparar i molnet …';
+  else t = C.remote === null
+    ? 'Frågorna finns inte i molnet än. Logga in för att spara dem där.'
+    : 'Ändringarna sparas bara på den här datorn. Logga in för att spara dem i molnet.';
+  if (C.user && !C.err) t += ` Inloggad som ${C.user.email || C.user.displayName || 'okänd'}.`;
+  p.textContent = t; p.className = cls;
+  $('cloudIn').hidden = !!C.user || !C.au;
+  $('cloudOut').hidden = !C.user;
+  $('cloudPull').hidden = !(C.remote && dirty() && !C.user);
+}
+
+function applyRemote(json) {
+  let d;
+  try { d = JSON.parse(json); } catch (e) { return; }
+  if (!valid(d)) return;
+  S.title = String(d.title ?? S.title);
+  S.values = d.values;
+  S.cats = d.cats;
+  (Array.isArray(d.classes) ? d.classes : []).forEach((x, i) => {
+    const k = S.classes[i] ||= mkClass(x.name);
+    if (x.id) k.id = x.id;
+    k.name = String(x.name ?? ''); k.cat = x.cat || mkCat(CLASS_CAT);
+  });
+  S.synced = json;
+  normalize(S); saveLocal();
+  if (open) return;                         // en fråga är öppen: rita om när den stängs
+  const a = document.activeElement;
+  if (S.view === 'edit' && a && $('edit').contains(a) && /INPUT|TEXTAREA/.test(a.tagName)) renderTabs();
+  else render();
+}
+
+function onRemote(snap) {
+  const data = snap.exists() ? snap.get('data') : null;
+  if (snap.metadata.hasPendingWrites) return;   // vår egen sparning på väg ut
+  C.remote = typeof data === 'string' ? data : null;
+  if (!C.err.startsWith('Kontot')) C.err = '';
+  if (C.remote !== null) {
+    if (C.remote === sharedOf(S)) { S.synced = C.remote; saveLocal(); }
+    else if (!dirty() || S.synced === undefined) applyRemote(C.remote);
+  }
+  cloudChanged();
+}
+
+function cloudChanged() {
+  if (!C.on) return;
+  clearTimeout(C.timer); C.timer = 0;
+  if (C.user && C.remote !== undefined && dirty()) C.timer = setTimeout(push, 1200);
+  cloudStatus();
+}
+
+async function push() {
+  C.timer = 0;
+  if (!C.user || C.busy) return cloudStatus();
+  const json = sharedOf(S);
+  C.busy = true; C.err = ''; cloudStatus();
+  try {
+    await C.fs.setDoc(C.ref, {data: json, updatedAt: C.fs.serverTimestamp()});
+    C.remote = json; S.synced = json; saveLocal();
+  } catch (e) {
+    C.err = e?.code === 'permission-denied'
+      ? `Kontot ${C.user.email || ''} får inte spara frågorna. Ändringarna finns bara på den här datorn.`
+      : 'Kunde inte spara i molnet just nu. Försöker igen när du ändrar något.';
+  }
+  C.busy = false;
+  if (!C.err && sharedOf(S) !== json) cloudChanged(); else cloudStatus();
+}
+
+async function cloudStart() {
+  if (!FIREBASE.apiKey || !FIREBASE.projectId) return;
+  C.on = true; cloudStatus();
+  const url = m => `https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${m}.js`;
+  try {
+    const [app, fs, au] = await Promise.all([import(url('app')), import(url('firestore')), import(url('auth'))]);
+    const fa = app.initializeApp(FIREBASE);
+    C.fs = fs; C.ref = fs.doc(fs.getFirestore(fa), 'quiz', 'main');
+    fs.onSnapshot(C.ref, {includeMetadataChanges: false}, onRemote, () => {
+      C.err = 'Kunde inte hämta frågorna från molnet. Frågorna som sparats på den här datorn används.';
+      cloudStatus();
+    });
+    const auth = au.getAuth(fa);
+    C.au = {
+      in: () => au.signInWithPopup(auth, new au.GoogleAuthProvider()),
+      out: () => au.signOut(auth)
+    };
+    au.onAuthStateChanged(auth, u => {
+      C.user = u; if (!u && C.err.startsWith('Kontot')) C.err = '';
+      cloudChanged();
+    });
+  } catch (e) {
+    C.err = 'Kunde inte ansluta till molnet. Frågorna som sparats på den här datorn används.';
+  }
+  cloudStatus();
+}
+
+$('cloudIn').onclick = () => C.au?.in().catch(e => {
+  if (e?.code === 'auth/popup-closed-by-user' || e?.code === 'auth/cancelled-popup-request') return;
+  C.err = e?.code === 'auth/unauthorized-domain'
+    ? 'Inloggningen är inte tillåten från den här adressen. Lägg till den under Authorized domains i Firebase.'
+    : 'Inloggningen misslyckades. Försök igen.';
+  cloudStatus();
+});
+$('cloudOut').onclick = () => C.au?.out();
+$('cloudPull').onclick = () => ask('Byta ut frågorna på den här datorn mot frågorna i molnet? Ändringar som bara finns här försvinner.', 'Använd molnets frågor', () => {
+  applyRemote(C.remote); cloudChanged();
+});
+window.addEventListener('pagehide', () => { if (C.timer) push(); });
+
 /* ---------- boot ---------- */
 function start(d) {
   S = normalize(valid(d) ? d : (load() || fresh()));
-  save(); render();
+  saveLocal(); render(); cloudStart();
 }
 window.claude?.hot?.snapshot?.(() => S);
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
