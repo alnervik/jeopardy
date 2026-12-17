@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jeopardy-spelplan</title>
+<meta name="claude:search" content="En frågesportsplan i Jeopardy-stil med kategorier som kolumner och poängrutor som öppnar frågor. Lägg till lag, dela ut poäng för rätt och fel svar och följ ställningen. Redigera kategorier, frågor, svar och poängnivåer, och kopiera eller läs in hela frågeuppsättningen som text. Mörk petrolblå spelplan med korallfärgade poäng.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Archivo+Black&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b2a31;--cell:#124550;--cell2:#1a5a66;--ink:#f6f1e7;--mut:#a9c3c4;--acc:#ff7a59;--ok:#7ed6a5;--bad:#ff8f8f;--line:#235f6a;--deep:#081f24}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--cell2);font-weight:600}
+button:hover{filter:brightness(1.15)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,.cell:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);color:#2a0d05}
+.ghost{background:transparent;border:1px solid var(--line)}
+input,textarea{font-size:16px;background:var(--deep);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%}
+textarea{resize:vertical;min-height:64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px clamp(12px,3vw,32px);max-width:1400px;margin:0 auto}
+h1{font:clamp(28px,5vw,48px)/1.05 "Archivo Black",Archivo,sans-serif;margin:0;letter-spacing:.01em}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+main{max-width:1400px;margin:0 auto;padding:0 clamp(12px,3vw,32px) 48px}
+.note{color:var(--mut);font-size:14px;margin:8px 0 0}
+#board{display:grid;gap:clamp(4px,.8vw,10px)}
+.cat{background:var(--deep);border-radius:10px;padding:clamp(6px,1.2vw,14px) 6px;text-align:center;font-weight:800;font-size:clamp(12px,1.7vw,20px);line-height:1.15;display:flex;align-items:center;justify-content:center;min-height:clamp(52px,8vw,86px);overflow-wrap:break-word;hyphens:auto;text-transform:uppercase;letter-spacing:.02em}
+@media(max-width:600px){.cat{text-transform:none;letter-spacing:0;font-size:13px}}
+.cell{background:var(--cell);border-radius:10px;min-height:clamp(56px,10vw,110px);padding:0;font:clamp(18px,3.6vw,44px) "Archivo Black",Archivo,sans-serif;color:var(--acc);display:flex;align-items:center;justify-content:center;transition:transform .12s}
+.cell:hover{transform:scale(1.03)}
+.cell.used{background:#0e333a;color:#3d6d75}
+.cell.used:hover{transform:none}
+.cell.empty{color:#4d7c84;font-size:clamp(12px,1.4vw,16px);font-family:Archivo,sans-serif}
+h2{font:800 22px/1.2 Archivo,sans-serif;margin:36px 0 12px}
+#teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(160px,100%),1fr));gap:12px}
+.team{background:var(--cell);border-radius:14px;padding:14px;display:grid;gap:10px;border:2px solid transparent}
+.team.lead{border-color:var(--acc)}
+.team .name{background:transparent;border:1px solid transparent;font-weight:800;font-size:18px;padding:6px 8px}
+.team .name:hover{border-color:var(--line)}
+.team .pts{font:clamp(32px,5vw,48px)/1 "Archivo Black",Archivo,sans-serif;text-align:center;padding:6px 0}
+.team .pts.neg{color:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1}
+.team .row button{padding:0 8px;white-space:nowrap}
+.addteam{display:flex;gap:8px;margin-top:12px;max-width:520px}
+.addteam input{flex:1}
+.x{background:transparent;color:var(--mut);min-width:44px;padding:0}
+.teamtop{display:flex;align-items:center;gap:4px}
+.teamtop .name{flex:1}
+/* modal */
+.over{position:fixed;inset:0;background:rgba(4,16,19,.92);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;overflow:auto}
+.over[hidden]{display:none}
+.mbox{background:var(--cell);border-radius:18px;width:min(1000px,100%);padding:clamp(18px,4vw,40px);display:grid;gap:20px;max-height:100%;overflow:auto}
+.mtop{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:var(--mut);font-weight:600}
+.mtop b{color:var(--acc);font-family:"Archivo Black",sans-serif;font-size:22px;margin-left:6px}
+.q{font:800 clamp(24px,4.2vw,52px)/1.15 Archivo,sans-serif;margin:0;text-align:center;padding:clamp(8px,3vw,32px) 0;white-space:pre-wrap}
+.ans{background:var(--deep);border-radius:12px;padding:16px 20px;font-size:clamp(20px,3vw,34px);font-weight:800;text-align:center;color:var(--ok);white-space:pre-wrap}
+.ans small{display:block;font-size:14px;color:var(--mut);font-weight:600}
+.mteams{display:grid;gap:8px}
+.mt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--deep);border-radius:12px;padding:8px 8px 8px 16px}
+.mt span{flex:1 1 140px;font-weight:700}
+.mt button{background:var(--cell2)}
+.mt button.on.r{background:var(--ok);color:#06281a}
+.mt button.on.w{background:var(--bad);color:#3a0606}
+.mfoot{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.hint{color:var(--mut);font-size:14px;text-align:center;margin:0}
+/* edit */
+.etop{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:end}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:600}
+.vals{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vals input{width:90px}
+#ecats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px;margin-top:16px}
+.ecat{background:var(--cell);border-radius:14px;padding:14px;display:grid;gap:10px;align-content:start}
+.ecat .cname{font-weight:800;font-size:18px}
+.eq{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px}
+.eq b{color:var(--acc);font-family:"Archivo Black",sans-serif}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tools button{min-height:40px;padding:0 12px;font-size:14px}
+#io{min-height:140px;font-family:ui-monospace,monospace;font-size:14px}
+.msg{color:var(--ok);font-weight:600;min-height:1.5em}
+.msg.err{color:var(--bad)}
+#ask .mbox{width:min(460px,100%)}
+#ask p{margin:0;font-size:18px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.cell{transition:none}.cell:hover{transform:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Jeopardy</h1>
+  <nav>
+    <button id="vPlay" aria-pressed="true">Spela</button>
+    <button id="vEdit" aria-pressed="false">Redigera frågor</button>
+    <button id="newGame" class="ghost">Nytt spel</button>
+  </nav>
+</header>
+
+<main>
+  <section id="play">
+    <div id="board"></div>
+    <p class="note" id="sampleNote">Exempelfrågor – byt ut dem under ”Redigera frågor”.</p>
+
+    <h2>Lag och poäng</h2>
+    <div id="teams"></div>
+    <form class="addteam" id="addTeam">
+      <input id="teamName" placeholder="Nytt lagnamn" aria-label="Nytt lagnamn" autocomplete="off">
+      <button class="pri" type="submit">Lägg till lag</button>
+    </form>
+  </section>
+
+  <section id="edit" hidden>
+    <div class="etop">
+      <label>Spelets namn<input id="eTitle" autocomplete="off"></label>
+      <div>
+        <label>Poängnivåer (en per rad på spelplanen)</label>
+        <div class="vals" id="eVals"></div>
+      </div>
+    </div>
+    <div class="tools" style="margin-top:14px">
+      <button id="addCat">+ Kategori</button>
+      <button id="addRow">+ Poängrad</button>
+      <button id="delRow" class="ghost">− Ta bort sista raden</button>
+      <button id="loadSample" class="ghost">Återställ exempelfrågor</button>
+    </div>
+    <div id="ecats"></div>
+
+    <h2>Spara eller läs in frågor</h2>
+    <p class="note" style="margin:0 0 10px">Kopiera texten och spara den någonstans för att återanvända frågorna, eller klistra in en tidigare sparad text och tryck ”Läs in”.</p>
+    <textarea id="io" spellcheck="false" aria-label="Frågor som text"></textarea>
+    <div class="tools" style="margin-top:8px">
+      <button id="ioExport">Visa nuvarande frågor</button>
+      <button id="ioCopy">Kopiera</button>
+      <button id="ioImport" class="pri">Läs in</button>
+      <label class="ghost" style="display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;color:var(--ink)">Läs in från fil<input type="file" id="ioFile" accept=".json,.txt,application/json" hidden></label>
+    </div>
+    <p class="msg" id="ioMsg"></p>
+  </section>
+</main>
+
+<div class="over" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mq"></div>
+
+<div class="over" id="ask" hidden role="alertdialog" aria-modal="true">
+  <div class="mbox">
+    <p id="askText"></p>
+    <div class="mfoot">
+      <button id="askNo" class="ghost">Avbryt</button>
+      <button id="askYes" class="pri">OK</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const KEY = 'jeopardy-spelplan-v1';
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+
+const SAMPLE = {
+  title: 'Fredagsquiz',
+  values: [100, 200, 300, 400, 500],
+  cats: [
+    {name: 'Geografi', qs: [
+      ['Vilken är Sveriges största sjö?', 'Vänern'],
+      ['Vad heter Norges huvudstad?', 'Oslo'],
+      ['I vilket land ligger staden Marrakech?', 'Marocko'],
+      ['Vilken flod rinner genom Kairo?', 'Nilen'],
+      ['Vilket är världens till ytan minsta land?', 'Vatikanstaten']]},
+    {name: 'Historia', qs: [
+      ['Vilket år landade Apollo 11 på månen?', '1969'],
+      ['Vem var USA:s första president?', 'George Washington'],
+      ['Vilket år föll Berlinmuren?', '1989'],
+      ['Vilken svensk kung stupade vid Lützen 1632?', 'Gustav II Adolf'],
+      ['Vilket rike hade Konstantinopel som huvudstad fram till 1453?', 'Bysantinska riket (Östrom)']]},
+    {name: 'Musik', qs: [
+      ['Med vilken låt vann ABBA Eurovision 1974?', 'Waterloo'],
+      ['Hur många strängar har en vanlig gitarr?', 'Sex'],
+      ['Vilket band gav ut albumet ”Abbey Road”?', 'The Beatles'],
+      ['Vem komponerade ”De fyra årstiderna”?', 'Antonio Vivaldi'],
+      ['Vad heter Sveriges nationalsång?', 'Du gamla, du fria']]},
+    {name: 'Mat & dryck', qs: [
+      ['Vad är huvudingrediensen i guacamole?', 'Avokado'],
+      ['Från vilket land kommer rätten paella?', 'Spanien'],
+      ['Vad heter det japanska risvinet?', 'Sake'],
+      ['Vilken ost hör till en klassisk pizza margherita?', 'Mozzarella'],
+      ['Vilken svensk rätt består av potatis, lök, ansjovis och grädde?', 'Janssons frestelse']]},
+    {name: 'Sport', qs: [
+      ['Hur många spelare har ett fotbollslag på planen samtidigt?', 'Elva'],
+      ['I vilken sport spelar man om Stanley Cup?', 'Ishockey'],
+      ['Vilket land vann herrarnas fotbolls-VM 2022?', 'Argentina'],
+      ['Hur långt är ett maratonlopp?', '42,195 km'],
+      ['I vilken stad hölls olympiska sommarspelen 1912?', 'Stockholm']]}
+  ]
+};
+
+function boardFrom(src) {
+  return {
+    title: String(src.title || 'Jeopardy'),
+    values: src.values.map(v => Number(v) || 0),
+    cats: src.cats.map(c => ({
+      id: uid(),
+      name: String(c.name ?? ''),
+      qs: (c.qs || []).map(x => Array.isArray(x)
+        ? {id: uid(), q: String(x[0] ?? ''), a: String(x[1] ?? '')}
+        : {id: uid(), q: String(x?.q ?? ''), a: String(x?.a ?? '')})
+    })),
+    sample: !!src.sample
+  };
+}
+
+function fresh() {
+  return Object.assign(boardFrom({...SAMPLE, sample: true}), {
+    teams: [{id: uid(), name: 'Lag 1', adj: 0}, {id: uid(), name: 'Lag 2', adj: 0}],
+    used: {}, awards: {}, view: 'play'
+  });
+}
+
+const valid = s => s && Array.isArray(s.cats) && Array.isArray(s.values);
+
+function normalize(s) {
+  s.teams ||= []; s.used ||= {}; s.awards ||= {}; s.view ||= 'play';
+  const n = s.values.length;
+  for (const c of s.cats) {
+    c.id ||= uid();
+    while (c.qs.length < n) c.qs.push({id: uid(), q: '', a: ''});
+    c.qs.length = n;
+    for (const q of c.qs) q.id ||= uid();
+  }
+  return s;
+}
+
+let S;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return valid(s) ? s : null; } catch (e) { return null; } };
+
+function score(t) {
+  let n = t.adj || 0;
+  S.cats.forEach(c => c.qs.forEach((q, r) => {
+    const a = S.awards[q.id]?.[t.id];
+    if (a) n += a * (S.values[r] || 0);
+  }));
+  return n;
+}
+const fmt = n => n.toLocaleString('sv-SE');
+const step = () => Math.min(...S.values.filter(v => v > 0), 100) || 100;
+
+/* ---------- confirm dialog ---------- */
+let askCb = null;
+function ask(text, yes, cb) {
+  $('askText').textContent = text;
+  $('askYes').textContent = yes;
+  askCb = cb;
+  $('ask').hidden = false;
+  $('askNo').focus();
+}
+$('askNo').onclick = () => { $('ask').hidden = true; askCb = null; };
+$('askYes').onclick = () => { $('ask').hidden = true; const f = askCb; askCb = null; f && f(); };
+
+/* ---------- rendering ---------- */
+function render() {
+  $('title').textContent = S.title || 'Jeopardy';
+  const play = S.view !== 'edit';
+  $('play').hidden = !play;
+  $('edit').hidden = play;
+  $('vPlay').setAttribute('aria-pressed', play);
+  $('vEdit').setAttribute('aria-pressed', !play);
+  $('newGame').hidden = !play;
+  if (play) { renderBoard(); renderTeams(); } else renderEdit();
+}
+
+function renderBoard() {
+  const b = $('board');
+  b.style.gridTemplateColumns = `repeat(${S.cats.length || 1},minmax(0,1fr))`;
+  let h = S.cats.map(c => `<div class="cat">${esc(c.name) || '&nbsp;'}</div>`).join('');
+  S.values.forEach((v, r) => {
+    h += S.cats.map((c, ci) => {
+      const q = c.qs[r];
+      const used = S.used[q.id];
+      const empty = !q.q.trim();
+      return `<button class="cell${used ? ' used' : ''}${empty ? ' empty' : ''}" data-c="${ci}" data-r="${r}" aria-label="${esc(c.name)} för ${v}${used ? ', spelad' : ''}">${empty ? 'tom' : fmt(v)}</button>`;
+    }).join('');
+  });
+  if (!S.cats.length) h = '<p class="note">Inga kategorier än – lägg till under ”Redigera frågor”.</p>';
+  b.innerHTML = h;
+  $('sampleNote').hidden = !S.sample;
+}
+
+function renderTeams() {
+  const scores = S.teams.map(score);
+  const top = Math.max(...scores);
+  $('teams').innerHTML = S.teams.map((t, i) => `
+    <div class="team${S.teams.length > 1 && scores[i] === top && top > 0 ? ' lead' : ''}">
+      <div class="teamtop">
+        <input class="name" data-t="${i}" value="${esc(t.name)}" aria-label="Lagnamn" autocomplete="off">
+        <button class="x" data-del="${i}" aria-label="Ta bort ${esc(t.name)}">✕</button>
+      </div>
+      <div class="pts${scores[i] < 0 ? ' neg' : ''}">${fmt(scores[i])}</div>
+      <div class="row">
+        <button data-adj="${i}" data-d="-1">− ${step()}</button>
+        <button data-adj="${i}" data-d="1">+ ${step()}</button>
+      </div>
+    </div>`).join('') || '<p class="note">Inga lag än. Lägg till ett nedan.</p>';
+}
+
+function renderEdit() {
+  $('eTitle').value = S.title;
+  $('eVals').innerHTML = S.values.map((v, r) =>
+    `<input type="number" inputmode="numeric" data-f="val" data-r="${r}" value="${v}" aria-label="Poäng rad ${r + 1}">`).join('');
+  $('ecats').innerHTML = S.cats.map((c, ci) => `
+    <div class="ecat">
+      <label>Kategori ${ci + 1}<input class="cname" data-f="cat" data-c="${ci}" value="${esc(c.name)}" autocomplete="off"></label>
+      <div class="tools">
+        <button class="ghost" data-mv="${ci}" data-d="-1" ${ci === 0 ? 'disabled' : ''} aria-label="Flytta vänster">←</button>
+        <button class="ghost" data-mv="${ci}" data-d="1" ${ci === S.cats.length - 1 ? 'disabled' : ''} aria-label="Flytta höger">→</button>
+        <button class="ghost" data-delcat="${ci}">Ta bort kategori</button>
+      </div>
+      ${c.qs.map((q, r) => `
+        <div class="eq">
+          <b>${fmt(S.values[r])}</b>
+          <textarea data-f="q" data-c="${ci}" data-r="${r}" placeholder="Fråga" aria-label="Fråga ${fmt(S.values[r])}">${esc(q.q)}</textarea>
+          <input data-f="a" data-c="${ci}" data-r="${r}" value="${esc(q.a)}" placeholder="Svar" aria-label="Svar ${fmt(S.values[r])}" autocomplete="off">
+        </div>`).join('')}
+    </div>`).join('');
+}
+
+/* ---------- question modal ---------- */
+let open = null; // {c, r, shown}
+function openQ(c, r) {
+  open = {c, r, shown: false};
+  drawModal();
+  $('modal').hidden = false;
+  $('reveal')?.focus();
+}
+function drawModal() {
+  const {c, r, shown} = open;
+  const cat = S.cats[c], q = cat.qs[r], v = S.values[r];
+  const aw = S.awards[q.id] || {};
+  $('modal').innerHTML = `
+    <div class="mbox">
+      <div class="mtop"><span>${esc(cat.name)}<b>${fmt(v)}</b></span>
+        <button class="ghost" id="mCancel">Stäng</button></div>
+      <p class="q" id="mq">${esc(q.q) || '<span style="color:var(--mut)">(ingen fråga ifylld)</span>'}</p>
+      ${shown
+        ? `<div class="ans"><small>Svar</small>${esc(q.a) || '–'}</div>`
+        : `<button class="pri" id="reveal" style="justify-self:center;min-width:200px">Visa svar</button>`}
+      ${S.teams.length ? `<div class="mteams">${S.teams.map(t => `
+        <div class="mt"><span>${esc(t.name)}</span>
+          <button class="r${aw[t.id] === 1 ? ' on' : ''}" data-aw="${t.id}" data-d="1" aria-pressed="${aw[t.id] === 1}">Rätt +${fmt(v)}</button>
+          <button class="w${aw[t.id] === -1 ? ' on' : ''}" data-aw="${t.id}" data-d="-1" aria-pressed="${aw[t.id] === -1}">Fel −${fmt(v)}</button>
+        </div>`).join('')}</div>` : '<p class="hint">Lägg till lag för att dela ut poäng.</p>'}
+      <div class="mfoot">
+        ${S.used[q.id] ? '<button class="ghost" id="mUnplay">Markera som ospelad</button>' : '<span></span>'}
+        <button class="pri" id="mDone">Klar</button>
+      </div>
+      <p class="hint">Mellanslag visar svaret · Esc stänger</p>
+    </div>`;
+}
+function closeQ(markUsed) {
+  if (!open) return;
+  const q = S.cats[open.c].qs[open.r];
+  if (markUsed || open.shown || S.awards[q.id]) S.used[q.id] = true;
+  open = null;
+  $('modal').hidden = true;
+  save(); render();
+}
+$('modal').addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (e.target === $('modal')) return closeQ(false);
+  if (!t || !open) return;
+  const q = S.cats[open.c].qs[open.r];
+  if (t.id === 'reveal') { open.shown = true; drawModal(); $('mDone').focus(); }
+  else if (t.id === 'mCancel') closeQ(false);
+  else if (t.id === 'mDone') closeQ(true);
+  else if (t.id === 'mUnplay') {
+    delete S.used[q.id]; delete S.awards[q.id];
+    open = null; $('modal').hidden = true; save(); render();
+  } else if (t.dataset.aw) {
+    const d = +t.dataset.d, m = S.awards[q.id] ||= {};
+    if (m[t.dataset.aw] === d) delete m[t.dataset.aw]; else m[t.dataset.aw] = d;
+    if (!Object.keys(m).length) delete S.awards[q.id];
+    save(); drawModal();
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (!$('ask').hidden) { if (e.key === 'Escape') $('askNo').click(); return; }
+  if (!open) return;
+  if (e.key === 'Escape') closeQ(false);
+  else if (e.key === ' ' && !open.shown && !/BUTTON|INPUT|TEXTAREA/.test(e.target.tagName)) {
+    e.preventDefault(); $('reveal').click();
+  }
+});
+
+/* ---------- play view events ---------- */
+$('board').addEventListener('click', e => {
+  const t = e.target.closest('.cell');
+  if (t) openQ(+t.dataset.c, +t.dataset.r);
+});
+$('teams').addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.adj) {
+    S.teams[+t.dataset.adj].adj += +t.dataset.d * step();
+    save(); renderTeams();
+  } else if (t.dataset.del) {
+    const team = S.teams[+t.dataset.del];
+    ask(`Ta bort laget ”${team.name}”? Lagets poäng försvinner.`, 'Ta bort', () => {
+      S.teams = S.teams.filter(x => x !== team);
+      for (const k in S.awards) delete S.awards[k][team.id];
+      save(); renderTeams();
+    });
+  }
+});
+$('teams').addEventListener('input', e => {
+  if (e.target.dataset.t) { S.teams[+e.target.dataset.t].name = e.target.value; save(); }
+});
+$('addTeam').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('teamName').value.trim() || `Lag ${S.teams.length + 1}`;
+  S.teams.push({id: uid(), name, adj: 0});
+  $('teamName').value = '';
+  save(); renderTeams();
+});
+
+/* ---------- header ---------- */
+$('vPlay').onclick = () => { S.view = 'play'; save(); render(); };
+$('vEdit').onclick = () => { S.view = 'edit'; save(); render(); };
+$('newGame').onclick = () => ask('Starta ett nytt spel? Alla poäng nollställs och alla rutor blir ospelade. Lag och frågor behålls.', 'Nytt spel', () => {
+  S.used = {}; S.awards = {}; S.teams.forEach(t => t.adj = 0);
+  save(); render();
+});
+
+/* ---------- edit view events ---------- */
+$('edit').addEventListener('input', e => {
+  const el = e.target, f = el.dataset.f, c = +el.dataset.c, r = +el.dataset.r;
+  if (el.id === 'eTitle') { S.title = el.value; $('title').textContent = el.value || 'Jeopardy'; }
+  else if (f === 'val') S.values[r] = Number(el.value) || 0;
+  else if (f === 'cat') S.cats[c].name = el.value;
+  else if (f === 'q') S.cats[c].qs[r].q = el.value;
+  else if (f === 'a') S.cats[c].qs[r].a = el.value;
+  else return;
+  S.sample = false;
+  save();
+});
+$('edit').addEventListener('change', e => { if (e.target.dataset.f === 'val') renderEdit(); });
+$('edit').addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.mv) {
+    const i = +t.dataset.mv, j = i + +t.dataset.d;
+    [S.cats[i], S.cats[j]] = [S.cats[j], S.cats[i]];
+    save(); renderEdit();
+  } else if (t.dataset.delcat) {
+    const c = S.cats[+t.dataset.delcat];
+    ask(`Ta bort kategorin ”${c.name || 'utan namn'}” och alla dess frågor?`, 'Ta bort', () => {
+      S.cats = S.cats.filter(x => x !== c); S.sample = false; save(); renderEdit();
+    });
+  }
+});
+$('addCat').onclick = () => {
+  S.cats.push({id: uid(), name: `Kategori ${S.cats.length + 1}`, qs: S.values.map(() => ({id: uid(), q: '', a: ''}))});
+  S.sample = false; save(); renderEdit();
+  const ins = document.querySelectorAll('.cname'); ins[ins.length - 1]?.focus();
+};
+$('addRow').onclick = () => {
+  S.values.push((S.values[S.values.length - 1] || 0) + step());
+  S.cats.forEach(c => c.qs.push({id: uid(), q: '', a: ''}));
+  S.sample = false; save(); renderEdit();
+};
+$('delRow').onclick = () => {
+  if (!S.values.length) return;
+  ask(`Ta bort raden för ${fmt(S.values[S.values.length - 1])} poäng i alla kategorier?`, 'Ta bort', () => {
+    S.values.pop(); S.cats.forEach(c => c.qs.pop()); S.sample = false; save(); renderEdit();
+  });
+};
+$('loadSample').onclick = () => ask('Ersätta alla frågor med exempelfrågorna? Lag och poäng för kvarvarande frågor påverkas.', 'Ersätt', () => {
+  Object.assign(S, boardFrom({...SAMPLE, sample: true}));
+  S.used = {}; S.awards = {};
+  save(); renderEdit();
+});
+
+/* ---------- import / export ---------- */
+const msg = (t, err) => { $('ioMsg').textContent = t; $('ioMsg').className = 'msg' + (err ? ' err' : ''); };
+const exportText = () => JSON.stringify({
+  title: S.title, values: S.values,
+  cats: S.cats.map(c => ({name: c.name, qs: c.qs.map(q => ({q: q.q, a: q.a}))}))
+}, null, 2);
+$('ioExport').onclick = () => { $('io').value = exportText(); msg('Här är dina nuvarande frågor.'); };
+$('ioCopy').onclick = async () => {
+  if (!$('io').value.trim()) $('io').value = exportText();
+  try { await navigator.clipboard.writeText($('io').value); msg('Kopierat!'); }
+  catch (e) { $('io').select(); msg('Kunde inte kopiera automatiskt – texten är markerad, kopiera med Ctrl/Cmd+C.', true); }
+};
+function importText(txt) {
+  try {
+    const d = JSON.parse(txt);
+    if (!valid(d) || !d.values.length) throw 0;
+    ask('Läsa in de här frågorna? De nuvarande frågorna ersätts och spelade rutor nollställs.', 'Läs in', () => {
+      Object.assign(S, boardFrom(d));
+      S.used = {}; S.awards = {};
+      normalize(S); save(); renderEdit();
+      msg(`Inläst: ${S.cats.length} kategorier, ${S.values.length} rader.`);
+    });
+  } catch (e) { msg('Texten gick inte att läsa. Den ska se ut som den du får från ”Visa nuvarande frågor”.', true); }
+}
+$('ioImport').onclick = () => importText($('io').value);
+$('ioFile').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  f.text().then(t => { $('io').value = t; importText(t); });
+  e.target.value = '';
+};
+
+/* ---------- boot ---------- */
+function start(d) {
+  S = normalize(valid(d) ? d : (load() || fresh()));
+  save(); render();
+}
+window.claude?.hot?.snapshot?.(() => S);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
