@@ -125,9 +125,6 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:600}
   <section id="edit" hidden>
     <div class="cloudbar" id="cloudBar" hidden>
       <p id="cloudMsg" role="status"></p>
-      <button id="cloudPull" class="ghost" hidden>Använd frågorna från molnet</button>
-      <button id="cloudIn" class="pri" hidden>Logga in med Google</button>
-      <button id="cloudOut" class="ghost" hidden>Logga ut</button>
     </div>
     <div class="etop">
       <label>Spelets namn (samma för alla klasser)<input id="eTitle" autocomplete="off"></label>
@@ -186,10 +183,10 @@ const KEY = 'jeopardy-klasser-v2';
 /* ---------- Firebase: klistra in projektets inställningar här ----------
    Lämnas tomt sparas allt bara i webbläsaren, som tidigare. */
 const FIREBASE = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  appId: ''
+  apiKey: 'AIzaSyCI_BYPeatr-qQXkKD98pzg6KDJARjjGSc',
+  authDomain: 'julquiz-904f9.firebaseapp.com',
+  projectId: 'julquiz-904f9',
+  appId: '1:376487232225:web:e529e56c2b8e504d982da0'
 };
 const FB_VER = '13.5.1';
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -614,12 +611,13 @@ $('ioFile').onchange = e => {
 
 /* ---------- moln (Firebase) ----------
    Frågorna (namn, poängnivåer, kategorier, klassnamn och klassernas egna kategorier)
-   sparas i ett dokument i Firestore. Lag, poäng och spelade rutor stannar på datorn. */
+   sparas i ett dokument i Firestore. Lag, poäng och spelade rutor stannar på datorn.
+   Ingen inloggning: alla som har sidan öppen kan ändra frågorna. */
 const sharedOf = s => JSON.stringify({
   title: s.title, values: s.values, cats: s.cats,
   classes: s.classes.map(k => ({id: k.id, name: k.name, cat: k.cat}))
 });
-const C = {on: false, fs: null, au: null, ref: null, user: null, remote: undefined, timer: 0, busy: false, err: ''};
+const C = {on: false, fs: null, ref: null, remote: undefined, timer: 0, busy: false, err: ''};
 const dirty = () => S.synced !== undefined ? sharedOf(S) !== S.synced : C.remote === null;
 
 function cloudStatus() {
@@ -630,16 +628,9 @@ function cloudStatus() {
   if (C.err) { t = C.err; cls = 'err'; }
   else if (C.remote === undefined) t = 'Hämtar frågorna från molnet …';
   else if (C.busy || C.timer) t = 'Sparar i molnet …';
-  else if (!dirty()) { t = C.remote === null ? 'Molnet är tomt.' : 'Frågorna är sparade i molnet.'; cls = 'ok'; }
-  else if (C.user) t = 'Sparar i molnet …';
-  else t = C.remote === null
-    ? 'Frågorna finns inte i molnet än. Logga in för att spara dem där.'
-    : 'Ändringarna sparas bara på den här datorn. Logga in för att spara dem i molnet.';
-  if (C.user && !C.err) t += ` Inloggad som ${C.user.email || C.user.displayName || 'okänd'}.`;
+  else if (!dirty()) { t = 'Frågorna är sparade i molnet. Ändringar sparas automatiskt för alla datorer.'; cls = 'ok'; }
+  else t = 'Sparar i molnet …';
   p.textContent = t; p.className = cls;
-  $('cloudIn').hidden = !!C.user || !C.au;
-  $('cloudOut').hidden = !C.user;
-  $('cloudPull').hidden = !(C.remote && dirty() && !C.user);
 }
 
 function applyRemote(json) {
@@ -666,7 +657,7 @@ function onRemote(snap) {
   const data = snap.exists() ? snap.get('data') : null;
   if (snap.metadata.hasPendingWrites) return;   // vår egen sparning på väg ut
   C.remote = typeof data === 'string' ? data : null;
-  if (!C.err.startsWith('Kontot')) C.err = '';
+  if (!C.busy) C.err = '';
   if (C.remote !== null) {
     if (C.remote === sharedOf(S)) { S.synced = C.remote; saveLocal(); }
     else if (!dirty() || S.synced === undefined) applyRemote(C.remote);
@@ -677,13 +668,13 @@ function onRemote(snap) {
 function cloudChanged() {
   if (!C.on) return;
   clearTimeout(C.timer); C.timer = 0;
-  if (C.user && C.remote !== undefined && dirty()) C.timer = setTimeout(push, 1200);
+  if (C.remote !== undefined && dirty()) C.timer = setTimeout(push, 1200);
   cloudStatus();
 }
 
 async function push() {
   C.timer = 0;
-  if (!C.user || C.busy) return cloudStatus();
+  if (C.busy) return cloudStatus();
   const json = sharedOf(S);
   C.busy = true; C.err = ''; cloudStatus();
   try {
@@ -691,11 +682,12 @@ async function push() {
     C.remote = json; S.synced = json; saveLocal();
   } catch (e) {
     C.err = e?.code === 'permission-denied'
-      ? `Kontot ${C.user.email || ''} får inte spara frågorna. Ändringarna finns bara på den här datorn.`
-      : 'Kunde inte spara i molnet just nu. Försöker igen när du ändrar något.';
+      ? 'Molnet tillåter inte ändringar (kolla reglerna i Firebase). Ändringarna finns bara på den här datorn.'
+      : 'Kunde inte spara i molnet just nu. Försöker igen om en stund …';
   }
   C.busy = false;
-  if (!C.err && sharedOf(S) !== json) cloudChanged(); else cloudStatus();
+  if (C.err) { C.timer = setTimeout(push, 15000); cloudStatus(); }
+  else if (sharedOf(S) !== json) cloudChanged(); else cloudStatus();
 }
 
 async function cloudStart() {
@@ -703,21 +695,12 @@ async function cloudStart() {
   C.on = true; cloudStatus();
   const url = m => `https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${m}.js`;
   try {
-    const [app, fs, au] = await Promise.all([import(url('app')), import(url('firestore')), import(url('auth'))]);
+    const [app, fs] = await Promise.all([import(url('app')), import(url('firestore'))]);
     const fa = app.initializeApp(FIREBASE);
     C.fs = fs; C.ref = fs.doc(fs.getFirestore(fa), 'quiz', 'main');
     fs.onSnapshot(C.ref, {includeMetadataChanges: false}, onRemote, () => {
       C.err = 'Kunde inte hämta frågorna från molnet. Frågorna som sparats på den här datorn används.';
       cloudStatus();
-    });
-    const auth = au.getAuth(fa);
-    C.au = {
-      in: () => au.signInWithPopup(auth, new au.GoogleAuthProvider()),
-      out: () => au.signOut(auth)
-    };
-    au.onAuthStateChanged(auth, u => {
-      C.user = u; if (!u && C.err.startsWith('Kontot')) C.err = '';
-      cloudChanged();
     });
   } catch (e) {
     C.err = 'Kunde inte ansluta till molnet. Frågorna som sparats på den här datorn används.';
@@ -725,17 +708,6 @@ async function cloudStart() {
   cloudStatus();
 }
 
-$('cloudIn').onclick = () => C.au?.in().catch(e => {
-  if (e?.code === 'auth/popup-closed-by-user' || e?.code === 'auth/cancelled-popup-request') return;
-  C.err = e?.code === 'auth/unauthorized-domain'
-    ? 'Inloggningen är inte tillåten från den här adressen. Lägg till den under Authorized domains i Firebase.'
-    : 'Inloggningen misslyckades. Försök igen.';
-  cloudStatus();
-});
-$('cloudOut').onclick = () => C.au?.out();
-$('cloudPull').onclick = () => ask('Byta ut frågorna på den här datorn mot frågorna i molnet? Ändringar som bara finns här försvinner.', 'Använd molnets frågor', () => {
-  applyRemote(C.remote); cloudChanged();
-});
 window.addEventListener('pagehide', () => { if (C.timer) push(); });
 
 /* ---------- boot ---------- */
