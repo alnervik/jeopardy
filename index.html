@@ -236,6 +236,7 @@ const OLD_DEFAULTS = {
 const CLASS_NAMES = ['Gul', 'Blå', 'Röd', 'Grön'];
 const OLD_CLASS_NAMES = ['Klass 1A', 'Klass 1B', 'Klass 1C', 'Klass 1D'];
 const VALUES = [100, 200, 300, 400, 500];
+const CLASS_POINTS = 200;   // klassens egen kategori: samma poäng på alla frågor
 
 const blank = () => ({id: uid(), q: '', a: ''});
 const mkCat = c => ({
@@ -294,13 +295,15 @@ const cur = () => S.classes[S.active];
 const clsName = (k, i) => k.name.trim() || `Klass ${i + 1}`;
 const allCats = () => [...S.cats, cur().cat];          // det som syns på spelplanen för vald klass
 const everyCat = () => [...S.cats, ...S.classes.map(k => k.cat)];
+/* poäng för en ruta: klassens egen kategori (sist på spelplanen) ger alltid CLASS_POINTS */
+const pts = (ci, r) => ci === S.cats.length ? CLASS_POINTS : (S.values[r] || 0);
 
 function score(t) {
   const k = cur();
   let n = t.adj || 0;
-  allCats().forEach(c => c.qs.forEach((q, r) => {
+  allCats().forEach((c, ci) => c.qs.forEach((q, r) => {
     const a = k.awards[q.id]?.[t.id];
-    if (a > 0) n += a * (S.values[r] || 0);
+    if (a > 0) n += a * pts(ci, r);
   }));
   return n;
 }
@@ -342,9 +345,9 @@ function renderBoard() {
   const b = $('board'), cats = allCats(), k = cur();
   b.style.gridTemplateColumns = `repeat(${cats.length},minmax(0,1fr))`;
   let h = cats.map((c, ci) => `<div class="cat${ci === S.cats.length ? ' mine' : ''}">${esc(c.name) || '&nbsp;'}</div>`).join('');
-  S.values.forEach((v, r) => {
+  S.values.forEach((_, r) => {
     h += cats.map((c, ci) => {
-      const q = c.qs[r];
+      const q = c.qs[r], v = pts(ci, r);
       const used = k.used[q.id];
       const empty = !q.q.trim();
       return `<button class="cell${used ? ' used' : ''}${empty ? ' empty' : ''}" data-c="${ci}" data-r="${r}" aria-label="${esc(c.name)} för ${v}${used ? ', spelad' : ''}">${empty ? 'tom' : fmt(v)}</button>`;
@@ -382,9 +385,9 @@ const catEditor = (c, ci, shared) => `
       </div>` : ''}
       ${c.qs.map((q, r) => `
         <div class="eq">
-          <b>${fmt(S.values[r])}</b>
-          <textarea data-f="q" data-c="${ci}" data-r="${r}" placeholder="Fråga" aria-label="Fråga ${fmt(S.values[r])}">${esc(q.q)}</textarea>
-          <input data-f="a" data-c="${ci}" data-r="${r}" value="${esc(q.a)}" placeholder="Svar" aria-label="Svar ${fmt(S.values[r])}" autocomplete="off">
+          <b>${fmt(pts(ci, r))}</b>
+          <textarea data-f="q" data-c="${ci}" data-r="${r}" placeholder="Fråga" aria-label="Fråga ${fmt(pts(ci, r))}">${esc(q.q)}</textarea>
+          <input data-f="a" data-c="${ci}" data-r="${r}" value="${esc(q.a)}" placeholder="Svar" aria-label="Svar ${fmt(pts(ci, r))}" autocomplete="off">
         </div>`).join('')}
     </div>`;
 
@@ -416,7 +419,7 @@ function openQ(c, r) {
 }
 function drawModal() {
   const {c, r, shown} = open, k = cur();
-  const cat = allCats()[c], q = cat.qs[r], v = S.values[r];
+  const cat = allCats()[c], q = cat.qs[r], v = pts(c, r);
   const aw = k.awards[q.id] || {};
   $('modal').innerHTML = `
     <div class="mbox">
