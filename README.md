@@ -4,7 +4,7 @@ En frågesportsplan i Jeopardy-stil i en enda fil: öppna `index.html` i webblä
 
 - **Fyra klassflikar** (Gul, Blå, Röd och Grön, går att byta namn på). Varje klass har egna lag, poäng och spelade rutor.
 - **Gemensamma kategorier:** Jul, Djur, Sport och Blandat – samma frågor i alla klasser. Ändrar man en av dem ändras den för alla.
-- **Klassens egen kategori:** ”Klassen” – en egen uppsättning frågor per klass. Fylls i under ”Redigera frågor” med rätt flik vald.
+- **Klassens egen kategori:** ”Klassen” – en egen uppsättning frågor per klass. Fylls i under ”Redigera frågor” med rätt flik vald. Alla frågor i den kategorin ger 200 poäng.
 - **Spela:** klicka på en ruta för att visa frågan, tryck mellanslag (eller ”Visa svar”) för svaret och dela ut rätt/fel-poäng till lagen.
 - **Nytt spel** nollställer bara den klass som är vald.
 - **Spara/läs in:** kopiera alla frågor (alla klasser) som text (JSON) och läs in dem igen senare.
